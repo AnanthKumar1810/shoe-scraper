@@ -1,4 +1,10 @@
-﻿# Bacca Bucci Shoe Scraper
+# Bacca Bucci Shoe Scraper
+
+## Review the project
+
+**Open the saved product snapshot.** Start a local static server with `python -m http.server 8000`, then open `http://localhost:8000/shoes.html`. Click **Load bundled snapshot**, then compare one displayed product with the JSON fixture, including availability and regular versus sale price. The snapshot works independently of a live scraper run.
+
+[Saved products](shoes.json) · [Browser interface](shoes.html) · [Refresh history](refresh-log.txt)
 
 Self-healing scraper built with Bright Data Scraper Studio for the Bacca Bucci best-seller shoe collection.
 

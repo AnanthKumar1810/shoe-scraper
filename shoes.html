@@ -1,78 +1,146 @@
-﻿<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Bacca Bucci Shoe Scraper - Results</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bacca Bucci · Product Snapshot</title>
 <style>
-  body { font-family: system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 24px; }
-  h1 { font-size: 20px; margin-bottom: 4px; }
-  p.sub { color: #999; margin-top: 0; font-size: 14px; }
-  #drop { border: 2px dashed #444; border-radius: 12px; padding: 40px; text-align: center; margin: 20px 0; cursor: pointer; color: #aaa; }
-  #drop.hover { border-color: #7c9cff; color: #7c9cff; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
-  .card { background: #1c1c1c; border-radius: 10px; padding: 14px; }
-  .card h3 { margin: 0 0 8px; font-size: 15px; }
-  .price { font-size: 18px; font-weight: bold; color: #7cffb2; }
-  .regular { text-decoration: line-through; color: #888; font-size: 13px; margin-left: 6px; }
-  .discount { display: inline-block; background: #ff7c7c22; color: #ff7c7c; font-size: 12px; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
-  .stock { font-size: 12px; color: #ffb27c; margin-top: 6px; }
-  a { color: #7c9cff; font-size: 12px; }
-  #count { color: #999; font-size: 13px; margin-bottom: 10px; }
+  :root { color-scheme: light; --paper: #f5f1e7; --ink: #263026; --green: #245641; --border: #cec9b9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.55 system-ui, sans-serif; }
+  main { width: min(75rem, 100% - 2rem); margin: auto; padding: clamp(2rem, 7vw, 5rem) 0; }
+  h1 { margin: .2rem 0; font: 700 clamp(3rem, 8vw, 6rem)/1 Georgia, serif; letter-spacing: -.06em; }
+  .eyebrow { color: var(--green); font-weight: 700; }
+  .tools, .card { border: 1px solid var(--border); border-radius: .9rem; padding: 1rem; background: #fffdf7; }
+  .tools { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+  .search { flex: 1 1 15rem; }
+  label { display: block; font-weight: 650; }
+  input, button { font: inherit; }
+  input[type="search"], button { min-height: 2.75rem; border: 1px solid var(--green); border-radius: .5rem; padding: .4rem .7rem; }
+  input[type="search"] { width: 100%; }
+  button { cursor: pointer; background: var(--green); color: #fff; }
+  :focus-visible { outline: 2px solid #187352; outline-offset: 3px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .8rem; }
+  .card { overflow-wrap: anywhere; }
+  .card h2 { font-size: 1.15rem; line-height: 1.25; margin-top: 0; }
+  .price { font-size: 1.2rem; color: var(--green); font-weight: 700; }
+  .stock { color: #4c5349; }
+  a { color: var(--green); text-underline-offset: .2em; }
+  .hint { color: #4b574b; }
 </style>
 </head>
 <body>
-<h1>Bacca Bucci Shoe Scraper</h1>
-<p class="sub">Self-healing scraper built with Bright Data Scraper Studio</p>
-<div id="drop">Drag shoes.json here, or click to choose the file</div>
-<input type="file" id="fileInput" accept=".json" style="display:none">
-<div id="count"></div>
-<div class="grid" id="grid"></div>
-
+<main>
+  <header>
+    <p class="eyebrow">Bacca Bucci · Saved scraper output</p>
+    <h1>Product snapshot</h1>
+    <p class="hint">Compare captured prices and stock reports. The snapshot shows the last scrape.</p>
+  </header>
+  <section aria-label="Snapshot controls" class="tools" id="drop">
+    <div class="search"><label for="search">Find a product</label><input type="search" id="search" placeholder="Search by name"></div>
+    <button type="button" id="load">Load bundled snapshot</button>
+    <button type="button" id="choose">Open JSON file</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  </section>
+  <p id="status" role="status">Load the bundled snapshot or open a saved JSON file.</p>
+  <section class="grid" id="grid" aria-label="Products"></section>
+</main>
 <script>
-const drop = document.getElementById('drop');
-const fileInput = document.getElementById('fileInput');
-const grid = document.getElementById('grid');
-const count = document.getElementById('count');
+const byId = id => document.getElementById(id);
+const grid = byId('grid');
+const search = byId('search');
+const status = byId('status');
+const fileInput = byId('fileInput');
+const drop = byId('drop');
+let items = [];
 
-drop.addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); });
+function formatPrice(price) {
+  if (!Number.isFinite(Number(price?.value)) || price?.value == null || price.value === '') return '';
+  const currency = price.currency || 'INR';
+  try {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(price.value));
+  } catch {
+    return String(price.value);
+  }
+}
 
-drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('hover'); });
-drop.addEventListener('dragleave', () => drop.classList.remove('hover'));
-drop.addEventListener('drop', e => {
-  e.preventDefault();
-  drop.classList.remove('hover');
-  if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
-});
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
 
-function readFile(file) {
-  const reader = new FileReader();
-  reader.onload = evt => {
-    try {
-      const data = JSON.parse(evt.target.result);
-      render(data);
-    } catch (err) {
-      grid.innerHTML = '<p style="color:#ff7c7c">Could not parse that file as JSON.</p>';
+function render() {
+  const query = search.value.trim().toLocaleLowerCase();
+  const results = items.filter(item => item.product_name.toLocaleLowerCase().includes(query));
+  const cards = results.map(item => {
+    const card = element('article', '', 'card');
+    card.append(element('h2', item.product_name));
+    const sale = formatPrice(item.sale_price);
+    const regular = formatPrice(item.regular_price);
+    if (sale) card.append(element('span', sale + ' ', 'price'));
+    if (regular && regular !== sale) card.append(element(sale ? 's' : 'span', regular));
+    if (item.discount_percentage) card.append(element('p', item.discount_percentage + ' off'));
+    const stock = typeof item.stock_availability === 'string' ? item.stock_availability : '';
+    const distinct = [...new Set(stock.split(',').map(value => value.trim()).filter(Boolean))];
+    card.append(element('p', distinct.join(' · ') || 'Stock status unavailable', 'stock'));
+
+    if (typeof item.product_page_url === 'string' && /^https?:\/\//i.test(item.product_page_url)) {
+      const link = element('a', 'View product');
+      link.href = item.product_page_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      card.append(link);
     }
-  };
-  reader.readAsText(file);
+    return card;
+  });
+  grid.replaceChildren(...cards);
+  status.textContent = results.length === items.length
+    ? items.length + ' products loaded'
+    : results.length + ' of ' + items.length + ' products match';
 }
 
-function render(items) {
-  count.textContent = items.length + ' products loaded';
-  grid.innerHTML = items.map(p => {
-    const sale = p.sale_price ? p.sale_price.symbol + p.sale_price.value : '';
-    const reg = p.regular_price ? p.regular_price.symbol + p.regular_price.value : '';
-    return '<div class="card">' +
-      '<h3>' + p.product_name + '</h3>' +
-      '<span class="price">' + sale + '</span>' +
-      '<span class="regular">' + reg + '</span>' +
-      '<span class="discount">' + (p.discount_percentage || '') + '</span>' +
-      '<div class="stock">' + (p.stock_availability || '') + '</div>' +
-      '<div style="margin-top:8px"><a href="' + p.product_page_url + '" target="_blank">View product</a></div>' +
-      '</div>';
-  }).join('');
+function loadSnapshot(text) {
+  const candidate = JSON.parse(text.replace(/^\uFEFF/, ''));
+  if (!Array.isArray(candidate) || candidate.some(item => typeof item?.product_name !== 'string' || !item.product_name.trim())) {
+    throw new Error('Invalid product snapshot');
+  }
+  items = candidate;
+  search.value = '';
+  render();
 }
+
+async function readFile(file) {
+  try {
+    loadSnapshot(await file.text());
+  } catch {
+    status.textContent = 'Could not open this file. Choose a JSON array of products with product names.';
+  }
+}
+
+byId('load').addEventListener('click', async () => {
+  try {
+    const response = await fetch('./shoes.json');
+    if (!response.ok) throw new Error('Snapshot unavailable');
+    loadSnapshot(await response.text());
+  } catch {
+    status.textContent = 'Could not load the bundled snapshot. Use Open JSON file to select shoes.json.';
+  }
+});
+byId('choose').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files[0];
+  if (file) void readFile(file);
+  fileInput.value = '';
+});
+drop.addEventListener('dragover', event => event.preventDefault());
+drop.addEventListener('drop', event => {
+  event.preventDefault();
+  const file = event.dataTransfer.files[0];
+  if (file) void readFile(file);
+});
+search.addEventListener('input', render);
 </script>
 </body>
 </html>
