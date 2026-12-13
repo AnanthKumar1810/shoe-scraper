@@ -52,26 +52,50 @@ function readFile(file) {
       const data = JSON.parse(evt.target.result);
       render(data);
     } catch (err) {
-      grid.innerHTML = '<p style="color:#ff7c7c">Could not parse that file as JSON.</p>';
+      count.textContent = '';
+      grid.textContent = 'Choose a JSON array of product records.';
     }
+  };
+  reader.onerror = () => {
+    count.textContent = '';
+    grid.textContent = 'Unable to read this file.';
   };
   reader.readAsText(file);
 }
 
 function render(items) {
+  if (!Array.isArray(items) || items.some(p => !p || typeof p !== 'object' || Array.isArray(p))) {
+    throw new TypeError('Expected product records');
+  }
+  const fragment = document.createDocumentFragment();
+  const price = item => item?.value == null ? '' : String(item.symbol ?? '') + String(item.value);
+  for (const product of items) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    function add(tag, className, value) {
+      const el = document.createElement(tag);
+      el.className = className;
+      el.textContent = String(value ?? '');
+      card.append(el);
+      return el;
+    }
+    add('h3', '', product.product_name ?? 'Unnamed product');
+    add('span', 'price', price(product.sale_price));
+    add('span', 'regular', price(product.regular_price));
+    add('span', 'discount', product.discount_percentage);
+    add('div', 'stock', product.stock_availability);
+    let url;
+    try { url = new URL(product.product_page_url); } catch { /* No usable link. */ }
+    if (url && ['https:', 'http:'].includes(url.protocol)) {
+      const link = add('a', '', 'View product');
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    fragment.append(card);
+  }
+  grid.replaceChildren(fragment);
   count.textContent = items.length + ' products loaded';
-  grid.innerHTML = items.map(p => {
-    const sale = p.sale_price ? p.sale_price.symbol + p.sale_price.value : '';
-    const reg = p.regular_price ? p.regular_price.symbol + p.regular_price.value : '';
-    return '<div class="card">' +
-      '<h3>' + p.product_name + '</h3>' +
-      '<span class="price">' + sale + '</span>' +
-      '<span class="regular">' + reg + '</span>' +
-      '<span class="discount">' + (p.discount_percentage || '') + '</span>' +
-      '<div class="stock">' + (p.stock_availability || '') + '</div>' +
-      '<div style="margin-top:8px"><a href="' + p.product_page_url + '" target="_blank">View product</a></div>' +
-      '</div>';
-  }).join('');
 }
 </script>
 </body>
